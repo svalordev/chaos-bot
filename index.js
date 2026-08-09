@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { initAutoRoles } from './src/features/auto-roles.js';
+import { initDailyRecap } from './src/features/daily-recap.js';
 
 dotenv.config();
 
@@ -34,7 +35,7 @@ if (fs.existsSync(commandsPath)) {
         const filePath = path.join(commandsPath, file);
         const commandModule = await import(`file://${filePath}`);
         const command = commandModule.default;
-        
+
         if ('data' in command && 'execute' in command) {
             client.commands.set(command.data.name, command);
             commandsArray.push(command.data.toJSON());
@@ -72,34 +73,57 @@ const rest = new REST().setToken(TOKEN);
     }
 })();
 
-client.once('ready', () => {
+client.once('clientReady', () => {
     console.log(`Ready! Logged in as ${client.user.tag}`);
-    client.user.setActivity('ChaosPrep', { type: 3 }); // "Watching ChaosPrep"
-    
+    client.user.setActivity("official chaosprep.in femboy", { type: 3 }); // "Watching y'all study"
+
     // Initialize realtime Discord roles sync
     initAutoRoles(client);
+
+    // Initialize automated 10:00 PM IST daily server recap
+    initDailyRecap(client);
 });
 
 client.on('interactionCreate', async interaction => {
-    if (!interaction.isChatInputCommand()) return;
+    if (interaction.isChatInputCommand()) {
+        const command = client.commands.get(interaction.commandName);
 
-    const command = client.commands.get(interaction.commandName);
+        if (!command) {
+            console.error(`No command matching ${interaction.commandName} was found.`);
+            return;
+        }
 
-    if (!command) {
-        console.error(`No command matching ${interaction.commandName} was found.`);
-        return;
-    }
-
-    try {
-        await command.execute(interaction);
-    } catch (error) {
-        console.error(error);
-        if (interaction.replied || interaction.deferred) {
-            await interaction.followUp({ content: 'There was an error while executing this command!', ephemeral: true });
-        } else {
-            await interaction.reply({ content: 'There was an error while executing this command!', ephemeral: true });
+        try {
+            await command.execute(interaction);
+        } catch (error) {
+            console.error(`[Error executing ${interaction.commandName}]:`, error);
+            const content = '❌ There was an error while executing this command!';
+            if (interaction.replied || interaction.deferred) {
+                await interaction.followUp({ content, ephemeral: true });
+            } else {
+                await interaction.reply({ content, ephemeral: true });
+            }
+        }
+    } else if (interaction.isButton()) {
+        // Handle button interactions (e.g., stats_refresh)
+        const customId = interaction.customId;
+        if (customId.startsWith('stats_refresh_')) {
+            const statsCommand = client.commands.get('stats');
+            if (statsCommand && statsCommand.handleButton) {
+                await statsCommand.handleButton(interaction);
+            }
         }
     }
 });
 
+// Process-level error handling to prevent bot crashes
+process.on('unhandledRejection', (reason, promise) => {
+    console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (error) => {
+    console.error('Uncaught Exception thrown:', error);
+});
+
 client.login(TOKEN);
+

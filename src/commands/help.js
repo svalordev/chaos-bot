@@ -16,7 +16,9 @@ export default {
                 { name: '🔌 `/unlink`', value: 'Unlink your Discord account from ChaosPrep.' },
                 { name: '🏷️ `/set-tag [tag]`', value: 'Update your profile tag shown in the ChaosPrep app (leave tag blank to remove).' },
                 { name: '🏆 `/leaderboard`', value: 'View the top active public study groups of the day.' },
-                { name: '📊 `/stats`', value: 'View your personal study statistics.' },
+                { name: '🥇 `/top-students`', value: 'View top studying members in this Discord server today.' },
+                { name: '📢 `/daily-recap`', value: 'Manually trigger or preview the Daily Server Recap embed.' },
+                { name: '📊 `/stats`', value: 'View your personal study statistics, streak, and live status.' },
                 { name: '🤝 `/peer-invite @user`', value: 'Get a direct invite link and Peer Code for the mentioned user.' },
                 { name: '❓ `/help`', value: 'Show this help message.' }
             )

@@ -72,8 +72,22 @@ async function handleProfileChange(client, discordId, profileSnap) {
                 role = guild.roles.cache.find(r => r.name === ROLE_NAME);
             }
 
+            // Auto-create role if missing and bot has MANAGE_ROLES permission
+            if (!role && isStudying) {
+                try {
+                    role = await guild.roles.create({
+                        name: ROLE_NAME,
+                        color: ROLE_COLOR,
+                        reason: 'Auto-created for ChaosPrep Deep Work feature'
+                    });
+                    console.log(`[Auto-Roles] Automatically created "${ROLE_NAME}" role in guild "${guild.name}"`);
+                } catch (roleErr) {
+                    console.warn(`Could not create Deep Work role in guild ${guild.name}:`, roleErr.message);
+                }
+            }
+
             if (!role) {
-                console.warn(`Could not find Deep Work role in guild ${guild.name}. Please set DEEP_WORK_ROLE_ID in .env`);
+                console.warn(`Could not find or create Deep Work role in guild ${guild.name}. Please check bot permissions or set DEEP_WORK_ROLE_ID in .env`);
                 continue;
             }
 
@@ -126,27 +140,32 @@ async function handleProfileChange(client, discordId, profileSnap) {
 }
 
 async function removeRoleFromUser(client, discordId) {
-    client.guilds.cache.forEach(async guild => {
-        const member = await guild.members.fetch(discordId).catch(() => null);
-        if (!member) return;
+    for (const guild of client.guilds.cache.values()) {
+        try {
+            const member = await guild.members.fetch(discordId).catch(() => null);
+            if (!member) continue;
 
-        const roleId = process.env.DEEP_WORK_ROLE_ID;
-        let role = null;
-        if (roleId) {
-            role = guild.roles.cache.get(roleId);
-        } else {
-            role = guild.roles.cache.find(r => r.name === ROLE_NAME);
-        }
+            const roleId = process.env.DEEP_WORK_ROLE_ID;
+            let role = null;
+            if (roleId) {
+                role = guild.roles.cache.get(roleId);
+            } else {
+                role = guild.roles.cache.find(r => r.name === ROLE_NAME);
+            }
 
-        if (role && member.roles.cache.has(role.id)) {
-            await member.roles.remove(role).catch(() => { });
-        }
+            if (role && member.roles.cache.has(role.id)) {
+                await member.roles.remove(role).catch(() => { });
+            }
 
-        // Remove Nickname Prefix
-        if (member.nickname && member.nickname.startsWith('⏱️ ')) {
-            let newNick = member.nickname.replace(/^(⏱️ )+/, '');
-            if (newNick === member.user.username) newNick = null;
-            await member.setNickname(newNick).catch(() => { });
+            // Remove Nickname Prefix
+            if (member.nickname && member.nickname.startsWith('⏱️ ')) {
+                let newNick = member.nickname.replace(/^(⏱️ )+/, '');
+                if (newNick === member.user.username) newNick = null;
+                await member.setNickname(newNick).catch(() => { });
+            }
+        } catch (err) {
+            console.error(`Error removing role from ${discordId} in guild ${guild.id}:`, err);
         }
-    });
+    }
 }
+
