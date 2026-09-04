@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
-import { db, CHAOSPREP_APP_ID } from '../firebase.js';
+import { db, rtdb, CHAOSPREP_APP_ID } from '../firebase.js';
 import { getUserStreak } from '../utils/streak.js';
+import { getLiveUserStatus, computeIsStudying } from '../features/auto-roles.js';
 
 async function buildStatsEmbedAndRow(discordId, userAvatarUrl, forceRefresh = false) {
     // Check if the user is linked
@@ -24,7 +25,10 @@ async function buildStatsEmbedAndRow(discordId, userAvatarUrl, forceRefresh = fa
     const profileData = profileDoc.data();
     const displayName = profileData.name || 'Student';
     const streak = await getUserStreak(uid, forceRefresh);
-    const isStudying = profileData.isStudying === true;
+    
+    // Check live status from RTDB / in-memory cache
+    const liveStatus = getLiveUserStatus(uid) || (rtdb ? (await rtdb.ref(`status/${CHAOSPREP_APP_ID}/${uid}`).once('value')).val() : null);
+    const isStudying = liveStatus ? computeIsStudying(liveStatus) : (profileData.isStudying === true);
     
     // Calculate today's date in IST (India Standard Time)
     const now = new Date();
@@ -50,7 +54,8 @@ async function buildStatsEmbedAndRow(discordId, userAvatarUrl, forceRefresh = fa
     const hours = Math.floor(totalMins / 60);
     const mins = totalMins % 60;
     
-    const statusText = isStudying ? '🟢 Currently Studying' : '🔴 Offline / Break';
+    const subjectText = (isStudying && liveStatus?.studySubject) ? ` (${liveStatus.studySubject})` : '';
+    const statusText = isStudying ? `🟢 Currently Studying${subjectText}` : '🔴 Offline / Break';
     
     const embed = new EmbedBuilder()
         .setColor(isStudying ? 0x10B981 : 0x8B5CF6)

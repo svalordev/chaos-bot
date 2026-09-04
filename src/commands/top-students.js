@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, EmbedBuilder } from 'discord.js';
 import { db, CHAOSPREP_APP_ID } from '../firebase.js';
 import { getUserStreak } from '../utils/streak.js';
+import { getLiveUserStatus, computeIsStudying } from '../features/auto-roles.js';
 
 export default {
     data: new SlashCommandBuilder()
@@ -46,16 +47,20 @@ export default {
                     const member = await interaction.guild.members.fetch(discordId).catch(() => null);
                     if (member) {
                         const streak = await getUserStreak(uid);
+                        const liveStatus = getLiveUserStatus(uid);
+                        const isStudying = liveStatus ? computeIsStudying(liveStatus) : (profile.isStudying === true);
+
                         rankings.push({
                             displayName: profile.name || member.user.username,
                             discordUser: member.user,
                             todayMins: profile.focusedToday || 0,
                             streak: streak,
-                            isStudying: profile.isStudying === true
+                            isStudying: isStudying
                         });
                     }
                 }
             }
+
 
             rankings.sort((a, b) => b.todayMins - a.todayMins);
             const topRankings = rankings.slice(0, 10);

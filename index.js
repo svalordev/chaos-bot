@@ -21,7 +21,10 @@ if (!TOKEN || !CLIENT_ID) {
 }
 
 const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.GuildMessages,
+    ],
 });
 
 client.commands = new Collection();
@@ -52,26 +55,33 @@ const rest = new REST().setToken(TOKEN);
     try {
         console.log(`Started refreshing ${commandsArray.length} application (/) commands.`);
 
-        // If a GUILD_ID is provided, register them only for that guild (instant). 
-        // Otherwise register globally (takes up to an hour to cache across all servers).
-        let data;
         if (GUILD_ID) {
-            data = await rest.put(
-                Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
-                { body: commandsArray },
-            );
-            console.log(`Successfully reloaded ${data.length} guild (/) commands.`);
+            try {
+                const data = await rest.put(
+                    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+                    { body: commandsArray },
+                );
+                console.log(`Successfully reloaded ${data.length} guild (/) commands.`);
+            } catch (guildErr) {
+                console.warn(`[Command Deploy] Could not deploy to guild ${GUILD_ID} (${guildErr.message}). Registering globally instead...`);
+                const data = await rest.put(
+                    Routes.applicationCommands(CLIENT_ID),
+                    { body: commandsArray },
+                );
+                console.log(`Successfully reloaded ${data.length} global (/) commands.`);
+            }
         } else {
-            data = await rest.put(
+            const data = await rest.put(
                 Routes.applicationCommands(CLIENT_ID),
                 { body: commandsArray },
             );
             console.log(`Successfully reloaded ${data.length} global (/) commands.`);
         }
     } catch (error) {
-        console.error(error);
+        console.error('Error deploying commands:', error.message || error);
     }
 })();
+
 
 client.once('clientReady', () => {
     console.log(`Ready! Logged in as ${client.user.tag}`);
@@ -115,6 +125,46 @@ client.on('interactionCreate', async interaction => {
         }
     }
 });
+
+client.on('messageCreate', async message => {
+    if (message.author.bot) return;
+
+    const content = message.content.trim().toLowerCase();
+    const botMentioned = client.user && message.mentions.has(client.user);
+
+    // Trigger 1: "slime them all"
+    const isSlimeTrigger = (botMentioned && content.includes('slime them all')) ||
+        content.includes('@kio slime them all') ||
+        content.includes('kio slime them all') ||
+        content === 'slime them all';
+
+    if (isSlimeTrigger) {
+        try {
+            await message.reply('fuck yall im out');
+        } catch (err) {
+            console.error('Error sending slime reply:', err);
+        }
+        return;
+    }
+
+    // Trigger 2: "hi @kio"
+    const isHiTrigger = (botMentioned && (/\b(hi|hello|hey)\b/i.test(content))) ||
+        content.includes('hi @kio') ||
+        content.includes('hello @kio') ||
+        content.includes('hey @kio') ||
+        content.includes('hi kio') ||
+        content.includes('hello kio');
+
+    if (isHiTrigger) {
+        try {
+            await message.reply('fuck you nga');
+        } catch (err) {
+            console.error('Error sending hi reply:', err);
+        }
+    }
+});
+
+
 
 // Process-level error handling to prevent bot crashes
 process.on('unhandledRejection', (reason, promise) => {
