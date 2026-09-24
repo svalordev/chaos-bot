@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { initAutoRoles } from './src/features/auto-roles.js';
 import { initDailyRecap } from './src/features/daily-recap.js';
+import { initForumTracker, handleForumInteraction } from './src/features/forum-tracker.js';
 
 dotenv.config();
 
@@ -92,6 +93,9 @@ client.once('clientReady', () => {
 
     // Initialize automated 10:00 PM IST daily server recap
     initDailyRecap(client);
+
+    // Initialize Forum Tracker for Bug Reports and Feature Requests
+    initForumTracker(client);
 });
 
 client.on('interactionCreate', async interaction => {
@@ -115,51 +119,54 @@ client.on('interactionCreate', async interaction => {
             }
         }
     } else if (interaction.isButton()) {
-        // Handle button interactions (e.g., stats_refresh)
         const customId = interaction.customId;
+
+        // Forum button handler
+        if (customId.startsWith('forum_')) {
+            try {
+                await handleForumInteraction(interaction);
+            } catch (err) {
+                console.error('[Error handling forum button]:', err);
+            }
+            return;
+        }
+
+        // Forum report button handler
+        if (customId.startsWith('report_')) {
+            const reportCommand = client.commands.get('forum-report');
+            if (reportCommand && reportCommand.handleButton) {
+                await reportCommand.handleButton(interaction);
+            }
+            return;
+        }
+
+        // Stats refresh button handler
         if (customId.startsWith('stats_refresh_')) {
             const statsCommand = client.commands.get('stats');
             if (statsCommand && statsCommand.handleButton) {
                 await statsCommand.handleButton(interaction);
             }
+            return;
         }
-    }
-});
-
-client.on('messageCreate', async message => {
-    if (message.author.bot) return;
-
-    const content = message.content.trim().toLowerCase();
-    const botMentioned = client.user && message.mentions.has(client.user);
-
-    // Trigger 1: "slime them all"
-    const isSlimeTrigger = (botMentioned && content.includes('slime them all')) ||
-        content.includes('@kio slime them all') ||
-        content.includes('kio slime them all') ||
-        content === 'slime them all';
-
-    if (isSlimeTrigger) {
-        try {
-            await message.reply('fuck yall im out');
-        } catch (err) {
-            console.error('Error sending slime reply:', err);
+    } else if (interaction.isStringSelectMenu()) {
+        const customId = interaction.customId;
+        if (customId.startsWith('forum_')) {
+            try {
+                await handleForumInteraction(interaction);
+            } catch (err) {
+                console.error('[Error handling forum select menu]:', err);
+            }
+            return;
         }
-        return;
-    }
-
-    // Trigger 2: "hi @kio"
-    const isHiTrigger = (botMentioned && (/\b(hi|hello|hey)\b/i.test(content))) ||
-        content.includes('hi @kio') ||
-        content.includes('hello @kio') ||
-        content.includes('hey @kio') ||
-        content.includes('hi kio') ||
-        content.includes('hello kio');
-
-    if (isHiTrigger) {
-        try {
-            await message.reply('fuck you nga');
-        } catch (err) {
-            console.error('Error sending hi reply:', err);
+    } else if (interaction.isModalSubmit()) {
+        const customId = interaction.customId;
+        if (customId.startsWith('forum_')) {
+            try {
+                await handleForumInteraction(interaction);
+            } catch (err) {
+                console.error('[Error handling forum modal]:', err);
+            }
+            return;
         }
     }
 });
