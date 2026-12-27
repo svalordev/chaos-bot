@@ -39,20 +39,25 @@ const rest = new REST().setToken(TOKEN);
 
 (async () => {
     try {
-        console.log(`Started refreshing ${commandsArray.length} application (/) commands.`);
+        console.log(`Started refreshing ${commandsArray.length} global application (/) commands.`);
 
+        const data = await rest.put(
+            Routes.applicationCommands(CLIENT_ID),
+            { body: commandsArray },
+        );
+        console.log(`Successfully reloaded ${data.length} global (/) commands.`);
+
+        // Clear any leftover guild-specific commands so servers don't show duplicates
         if (GUILD_ID) {
-            const data = await rest.put(
-                Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
-                { body: commandsArray },
-            );
-            console.log(`Successfully reloaded ${data.length} guild (/) commands for guild ${GUILD_ID}.`);
-        } else {
-            const data = await rest.put(
-                Routes.applicationCommands(CLIENT_ID),
-                { body: commandsArray },
-            );
-            console.log(`Successfully reloaded ${data.length} global (/) commands.`);
+            try {
+                await rest.put(
+                    Routes.applicationGuildCommands(CLIENT_ID, GUILD_ID),
+                    { body: [] },
+                );
+                console.log(`Cleared guild-specific (/) commands for guild ${GUILD_ID}.`);
+            } catch (guildErr) {
+                console.warn(`Could not clear guild commands for ${GUILD_ID} (${guildErr.message}).`);
+            }
         }
     } catch (error) {
         console.error('Failed to deploy commands:', error);

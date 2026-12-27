@@ -22,7 +22,7 @@ export default {
                     .setTitle('Not Linked ❌')
                     .setDescription('Your Discord account is not linked to ChaosPrep.')
                     .addFields(
-                        { name: 'How to link', value: 'Generate a code in the ChaosPrep app settings and use `/link <code>` here.' }
+                        { name: 'How to link', value: 'Generate a code in the ChaosPrep app settings and run `/link` here.' }
                     );
                 return interaction.editReply({ embeds: [embed] });
             }
